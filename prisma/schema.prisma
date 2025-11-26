@@ -1,0 +1,308 @@
+// Prisma schema for Not Share Platform
+// Run: npx prisma generate && npx prisma migrate dev --name init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Assignment {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime  @map("due_date")
+
+  // Relations
+  course   Course @relation(fields: [courseId], references: [id])
+  courseId Int    @map("course_id")
+  teacher  User   @relation(fields: [teacherId], references: [id])
+  teacherId Int   @map("teacher_id")
+
+  submissions AssignmentSubmission[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id           Int        @id @default(autoincrement())
+  fileUrl      String     @map("file_url")
+  note         String?
+  submittedAt  DateTime   @default(now()) @map("submitted_at")
+  grade        Int?
+  feedback     String?
+
+  // Relations
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  assignmentId Int        @map("assignment_id")
+  student      User       @relation(fields: [studentId], references: [id])
+  studentId    Int        @map("student_id")
+
+  @@unique([assignmentId, studentId])
+  @@map("assignment_submissions")
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  teacher
+  admin
+}
+
+enum ExamType {
+  mid
+  final
+}
+
+enum TargetType {
+  note
+  question
+  user
+}
+
+model PracticeVideo {
+  id           Int     @id @default(autoincrement())
+  title        String
+  description  String?
+  subject      String
+  videoUrl     String  @map("video_url")
+  thumbnailUrl String? @map("thumbnail_url")
+  duration     Int // in seconds
+
+  // Relations
+  teacher      User       @relation(fields: [teacherId], references: [id])
+  teacherId    Int        @map("teacher_id")
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId Int        @map("department_id")
+  semester     Semester   @relation(fields: [semesterId], references: [id])
+  semesterId   Int        @map("semester_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("practice_videos")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  notes          Note[]          @relation("TeacherNotes")
+  questions      Question[]
+  reviews        Review[]
+  complaints     Complaint[]
+  questionPapers QuestionPaper[]
+  practiceVideos PracticeVideo[]
+  courses        Course[]
+  feedbacks      Feedback[]
+  assignments    Assignment[]
+  assignmentSubmissions AssignmentSubmission[]
+
+  // Student-specific fields
+  rollNo String? @unique @map("roll_no")
+  batch  String?
+
+  // Department and Semester relations
+  department   Department? @relation(fields: [departmentId], references: [id])
+  departmentId Int?        @map("department_id")
+  semester     Semester?   @relation(fields: [semesterId], references: [id])
+  semesterId   Int?        @map("semester_id")
+}
+
+model Department {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  // Relations
+  users          User[]
+  notes          Note[]
+  questions      Question[]
+  semesters      Semester[]
+  questionPapers QuestionPaper[]
+  practiceVideos PracticeVideo[]
+  syllabuses     Syllabus[]
+  courses        Course[]
+}
+
+model Semester {
+  id             Int             @id @default(autoincrement())
+  name           String
+  year           Int
+  department     Department      @relation(fields: [departmentId], references: [id])
+  departmentId   Int             @map("department_id")
+  practiceVideos PracticeVideo[]
+
+  // Relations
+  users          User[]
+  notes          Note[]
+  questions      Question[]
+  questionPapers QuestionPaper[]
+  syllabuses     Syllabus[]
+  courses        Course[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+}
+
+model Note {
+  id          Int    @id @default(autoincrement())
+  title       String
+  description String
+  fileUrl     String @map("file_url")
+  year        Int
+
+  // Relations
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId Int        @map("department_id")
+  semester     Semester   @relation(fields: [semesterId], references: [id])
+  semesterId   Int        @map("semester_id")
+  teacher      User       @relation("TeacherNotes", fields: [teacherId], references: [id])
+  teacherId    Int        @map("teacher_id")
+
+  // Timestamps
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  // Relations
+  reviews Review[]
+}
+
+model Question {
+  id    Int    @id @default(autoincrement())
+  title String
+  body  String
+  year  Int?
+
+  // Relations
+  department   Department? @relation(fields: [departmentId], references: [id])
+  departmentId Int?        @map("department_id")
+  semester     Semester?   @relation(fields: [semesterId], references: [id])
+  semesterId   Int?        @map("semester_id")
+  user         User        @relation(fields: [userId], references: [id])
+  userId       Int         @map("user_id")
+
+  // Timestamps
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+}
+
+model Syllabus {
+  id          Int     @id @default(autoincrement())
+  title       String
+  description String?
+  fileUrl     String  @map("file_url")
+  year        Int
+
+  // Relations
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId Int        @map("department_id")
+  semester     Semester   @relation(fields: [semesterId], references: [id])
+  semesterId   Int        @map("semester_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("syllabuses")
+}
+
+model QuestionPaper {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  subject     String
+  fileUrl     String   @map("file_url")
+  examType    ExamType @map("exam_type")
+  year        Int
+
+  // Relations
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId Int        @map("department_id")
+  semester     Semester   @relation(fields: [semesterId], references: [id])
+  semesterId   Int        @map("semester_id")
+  teacher      User       @relation(fields: [teacherId], references: [id])
+  teacherId    Int        @map("teacher_id")
+
+  // Timestamps
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+}
+
+model Course {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  videoUrl    String?  @map("video_url")
+
+  // Relations
+  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId Int        @map("department_id")
+  semester     Semester   @relation(fields: [semesterId], references: [id])
+  semesterId   Int        @map("semester_id")
+  teacher      User       @relation(fields: [teacherId], references: [id])
+  teacherId    Int        @map("teacher_id")
+  assignments  Assignment[]
+
+  // Timestamps
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  @@map("courses")
+}
+
+model Review {
+  id      Int     @id @default(autoincrement())
+  rating  Int
+  comment String?
+
+  // Relations
+  note   Note @relation(fields: [noteId], references: [id])
+  noteId Int  @map("note_id")
+  user   User @relation(fields: [userId], references: [id])
+  userId Int  @map("user_id")
+
+  // Timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+}
+
+model Complaint {
+  id         Int        @id @default(autoincrement())
+  targetType TargetType @map("target_type")
+  targetId   Int        @map("target_id")
+  reason     String
+
+  // Relations
+  user   User @relation(fields: [userId], references: [id])
+  userId Int  @map("user_id")
+
+  // Timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+}
+
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  rating    Int
+
+  // Relations
+  user   User @relation(fields: [userId], references: [id])
+  userId Int  @map("user_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("feedbacks")
+}
