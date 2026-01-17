@@ -1,13 +1,19 @@
 import { Router } from 'express';
-import { 
-  getAllStudents, 
-  getStudentById, 
-  updateStudent, 
-  deleteStudent 
+import {
+  getAllStudents,
+  getStudentById,
+  updateStudent,
+  deleteStudent,
+  getStudentStats
 } from '../controller/studentController.js';
 import { requireAuth, authorizeRoles } from '../middleware/auth.js';
 
 const router = Router();
+
+// @route   GET /api/students/stats
+// @desc    Get dashboard stats for logged in student
+// @access  Private (Student)
+router.get('/stats', requireAuth, authorizeRoles('student'), getStudentStats);
 
 // @route   GET /api/students
 // @desc    Get all students

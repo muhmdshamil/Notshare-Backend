@@ -33,9 +33,9 @@ export const getAllStudents = async (req, res) => {
 export const getStudentById = async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const student = await prisma.user.findUnique({
-      where: { 
+      where: {
         id: parseInt(id),
         role: 'student'
       },
@@ -68,7 +68,7 @@ export const updateStudent = async (req, res) => {
     const { name, email } = req.body;
 
     const updatedStudent = await prisma.user.update({
-      where: { 
+      where: {
         id: parseInt(id),
         role: 'student'
       },
@@ -103,7 +103,7 @@ export const deleteStudent = async (req, res) => {
 
     // First check if student exists
     const student = await prisma.user.findUnique({
-      where: { 
+      where: {
         id: parseInt(id),
         role: 'student'
       }
@@ -121,6 +121,58 @@ export const deleteStudent = async (req, res) => {
     res.json({ message: 'Student deleted successfully' });
   } catch (error) {
     console.error('Error deleting student:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+// @desc    Get dashboard stats for the logged-in student
+export const getStudentStats = async (req, res) => {
+  try {
+    const studentId = Number(req.user.id);
+
+    // Get student details to filter by department and semester
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: { departmentId: true, semesterId: true }
+    });
+
+    if (!student) {
+      console.error('getStudentStats - Student not found for ID:', studentId);
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const baseFilter = {}; // Temporarily empty for debugging
+    // if (student.departmentId) baseFilter.departmentId = student.departmentId;
+    // if (student.semesterId) baseFilter.semesterId = student.semesterId;
+
+    const courseRelationFilter = {}; // Temporarily empty for debugging
+    /*
+    const courseRelationFilter = Object.keys(baseFilter).length > 0
+      ? { course: { is: baseFilter } }
+      : {};
+    */
+
+    const [coursesCount, notesCount, syllabusCount, papersCount, videosCount, assignmentsCount, submissionsCount] = await Promise.all([
+      prisma.course.count({ where: baseFilter }),
+      prisma.note.count({ where: baseFilter }),
+      prisma.syllabus.count({ where: baseFilter }),
+      prisma.questionPaper.count({ where: baseFilter }),
+      prisma.practiceVideo.count({ where: courseRelationFilter }),
+      prisma.assignment.count({ where: courseRelationFilter }),
+      prisma.assignmentSubmission.count({ where: { studentId } })
+    ]);
+
+    res.json({
+      courses: coursesCount,
+      notes: notesCount,
+      syllabus: syllabusCount,
+      questionPapers: papersCount,
+      videos: videosCount,
+      assignments: assignmentsCount,
+      submissions: submissionsCount,
+      pendingAssignments: Math.max(0, assignmentsCount - submissionsCount)
+    });
+  } catch (error) {
+    console.error('Error fetching student stats:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };

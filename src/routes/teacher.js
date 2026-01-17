@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { getMyStudents, getTeacherStats } from '../controller/teacherController.js';
+import { getMyStudents, getTeacherStats, listAllTeachers } from '../controller/teacherController.js';
 import { listQuestionPapers, createQuestionPaper, deleteQuestionPaper } from '../controller/questionPapersController.js';
 import { listTeacherCourses, createCourse, getCourseById } from '../controller/coursesController.js';
 import { listTeacherAssignments, createAssignment, listAssignmentSubmissionsForTeacher } from '../controller/assignmentsController.js';
-import { 
-  getPracticeVideos, 
-  createPracticeVideo, 
-  deletePracticeVideo 
+import {
+  getPracticeVideos,
+  createPracticeVideo,
+  deletePracticeVideo
 } from '../controller/practiceVideosController.js';
 import { requireAuth, authorizeRoles } from '../middleware/auth.js';
 import multer from 'multer';
@@ -14,6 +14,9 @@ import path from 'path';
 import fs from 'fs';
 
 const router = Router();
+
+// Publicly list all teachers for students to review
+router.get('/all', requireAuth, listAllTeachers);
 
 // @route   GET /api/teacher/students
 // @desc    Get all students for the logged-in teacher
@@ -70,7 +73,7 @@ const videoStorage = multer.diskStorage({
   },
 });
 
-const uploadVideo = multer({ 
+const uploadVideo = multer({
   storage: videoStorage,
   limits: { fileSize: 100 * 1024 * 1024 } // 100MB limit
 });
@@ -78,9 +81,9 @@ const uploadVideo = multer({
 // Practice Videos Routes
 router.get('/practice-videos', requireAuth, authorizeRoles('teacher'), getPracticeVideos);
 router.post(
-  '/practice-videos', 
-  requireAuth, 
-  authorizeRoles('teacher'), 
+  '/practice-videos',
+  requireAuth,
+  authorizeRoles('teacher'),
   createPracticeVideo
 );
 router.delete('/practice-videos/:id', requireAuth, authorizeRoles('teacher'), deletePracticeVideo);

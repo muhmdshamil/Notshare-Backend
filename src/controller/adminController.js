@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { prisma } from '../db/db.js';
 
 export const getAdminStats = async (_req, res) => {
@@ -89,6 +90,46 @@ export const listAllSubmissions = async (_req, res) => {
     });
     res.json(items);
   } catch (e) {
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+export const createUser = async (req, res) => {
+  try {
+    const { name, email, password, role } = req.body ?? {};
+
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+
+    if (!['teacher', 'student', 'admin'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid role' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.status(409).json({ message: 'Email already registered' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const created = await prisma.user.create({
+      data: {
+        name: String(name).trim(),
+        email: String(email).trim(),
+        passwordHash,
+        role,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      }
+    });
+
+    res.status(201).json(created);
+  } catch (e) {
+    console.error('Admin createUser error:', e);
     res.status(500).json({ message: 'Server error' });
   }
 };

@@ -97,8 +97,40 @@ export const createAssignment = async (req, res) => {
 // Student: list assignments relevant to student's department/semester
 export const listStudentAssignments = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = Number(req.user.id);
+
+    // Get student details to filter by department and semester
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: { departmentId: true, semesterId: true }
+    });
+
+    if (!student) {
+      console.error('listStudentAssignments - Student not found for ID:', studentId);
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    console.log('Fetching assignments for student:', {
+      studentId,
+      dept: student.departmentId,
+      sem: student.semesterId
+    });
+
+    // Temporarily disabled strict filtering for debugging
+    const where = {};
+    console.log('DEBUG: Fetching ALL assignments for student:', studentId);
+
+    /*
+    const courseFilter = {};
+    if (student.departmentId) courseFilter.departmentId = student.departmentId;
+    if (student.semesterId) courseFilter.semesterId = student.semesterId;
+    if (Object.keys(courseFilter).length > 0) {
+      where.course = { is: courseFilter };
+    }
+    */
+
     const items = await prisma.assignment.findMany({
+      where,
       orderBy: { dueDate: 'asc' },
       include: {
         course: { select: { id: true, name: true, code: true } },
@@ -107,8 +139,10 @@ export const listStudentAssignments = async (req, res) => {
       },
     });
 
+    console.log(`Found ${items.length} assignments for student ${studentId}`);
     res.json(items);
   } catch (e) {
+    console.error('listStudentAssignments error:', e);
     res.status(500).json({ message: 'Server error' });
   }
 };
